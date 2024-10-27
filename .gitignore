@@ -246,7 +246,6 @@ install_manifest.txt
 x64/
 x86/
 build/
-bin/
 bld/
 [Bb]in/
 [Oo]bj/
