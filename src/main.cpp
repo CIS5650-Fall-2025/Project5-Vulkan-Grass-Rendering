@@ -5,6 +5,9 @@
 #include "Camera.h"
 #include "Scene.h"
 #include "Image.h"
+#include <iostream>
+
+#define BENCH_FRAMES 1 << 16
 
 Device* device;
 SwapChain* swapChain;
@@ -16,7 +19,7 @@ namespace {
         if (width == 0 || height == 0) return;
 
         vkDeviceWaitIdle(device->GetVkDevice());
-        swapChain->Recreate();
+        swapChain->Recreate(width, height);
         renderer->RecreateFrameResources();
     }
 
@@ -66,8 +69,8 @@ namespace {
 }
 
 int main() {
-    static constexpr char* applicationName = "Vulkan Grass Rendering";
-    InitializeWindow(640, 480, applicationName);
+    static constexpr char applicationName[] = "Vulkan Grass Rendering";
+    InitializeWindow(1280, 960, applicationName);
 
     unsigned int glfwExtensionCount = 0;
     const char** glfwExtensions = glfwGetRequiredInstanceExtensions(&glfwExtensionCount);
@@ -90,7 +93,14 @@ int main() {
 
     swapChain = device->CreateSwapChain(surface, 5);
 
+    // Default Camera
     camera = new Camera(device, 640.f / 480.f);
+
+    // Close Camera
+    // camera = new Camera(device, 640.f / 480.f, 0, 0, 0);
+
+    // Far Camera
+    // camera = new Camera(device, 640.f / 480.f, 50, 45, 60);
 
     VkCommandPoolCreateInfo transferPoolInfo = {};
     transferPoolInfo.sType = VK_STRUCTURE_TYPE_COMMAND_POOL_CREATE_INFO;
@@ -106,7 +116,7 @@ int main() {
     VkDeviceMemory grassImageMemory;
     Image::FromFile(device,
         transferCommandPool,
-        "images/grass.jpg",
+        "src/images/grass.jpg",
         VK_FORMAT_R8G8B8A8_UNORM,
         VK_IMAGE_TILING_OPTIMAL,
         VK_IMAGE_USAGE_SAMPLED_BIT,
@@ -143,11 +153,25 @@ int main() {
     glfwSetMouseButtonCallback(GetGLFWWindow(), mouseDownCallback);
     glfwSetCursorPosCallback(GetGLFWWindow(), mouseMoveCallback);
 
+    #ifdef BENCH_FRAMES
+    double start = glfwGetTime();
+    for (size_t i = 0; i < BENCH_FRAMES; i++) {
+        if (ShouldQuit()) {
+            exit(1);
+        }
+        glfwPollEvents();
+        scene->UpdateTime();
+        renderer->Frame();
+    }
+    double end = glfwGetTime();
+    std::cout << end - start << std::endl;
+    #else
     while (!ShouldQuit()) {
         glfwPollEvents();
         scene->UpdateTime();
         renderer->Frame();
     }
+    #endif
 
     vkDeviceWaitIdle(device->GetVkDevice());
 
