@@ -56,12 +56,19 @@ private:
     VkDescriptorSetLayout cameraDescriptorSetLayout;
     VkDescriptorSetLayout modelDescriptorSetLayout;
     VkDescriptorSetLayout timeDescriptorSetLayout;
+    VkDescriptorSetLayout bladesBufferDescriptorSetLayout;
+    VkDescriptorSetLayout culledBladesBufferDescriptorSetLayout;
+	VkDescriptorSetLayout numBladesDescriptorSetLayout;
     
     VkDescriptorPool descriptorPool;
 
     VkDescriptorSet cameraDescriptorSet;
     std::vector<VkDescriptorSet> modelDescriptorSets;
+	std::vector<VkDescriptorSet> grassDescriptorSets;
     VkDescriptorSet timeDescriptorSet;
+    std::vector<VkDescriptorSet> bladesBufferDescriptorSets;
+    std::vector<VkDescriptorSet> culledBladesBufferDescriptorSets;
+    std::vector<VkDescriptorSet> numBladesDescriptorSets;
 
     VkPipelineLayout graphicsPipelineLayout;
     VkPipelineLayout grassPipelineLayout;
@@ -75,6 +82,10 @@ private:
     VkImage depthImage;
     VkDeviceMemory depthImageMemory;
     VkImageView depthImageView;
+    VkImage colorImage;
+    VkDeviceMemory colorImageMemory;
+    VkImageView colorImageView;
+	VkSampleCountFlagBits msaaSamples = VK_SAMPLE_COUNT_4_BIT;
     std::vector<VkFramebuffer> framebuffers;
 
     std::vector<VkCommandBuffer> commandBuffers;

@@ -59,13 +59,13 @@ void Renderer::CreateRenderPass() {
     // Color buffer attachment represented by one of the images from the swap chain
     VkAttachmentDescription colorAttachment = {};
     colorAttachment.format = swapChain->GetVkImageFormat();
-    colorAttachment.samples = VK_SAMPLE_COUNT_1_BIT;
+    colorAttachment.samples = msaaSamples;
     colorAttachment.loadOp = VK_ATTACHMENT_LOAD_OP_CLEAR;
     colorAttachment.storeOp = VK_ATTACHMENT_STORE_OP_STORE;
     colorAttachment.stencilLoadOp = VK_ATTACHMENT_LOAD_OP_DONT_CARE;
     colorAttachment.stencilStoreOp = VK_ATTACHMENT_STORE_OP_DONT_CARE;
     colorAttachment.initialLayout = VK_IMAGE_LAYOUT_UNDEFINED;
-    colorAttachment.finalLayout = VK_IMAGE_LAYOUT_PRESENT_SRC_KHR;
+    colorAttachment.finalLayout = msaaSamples == VK_SAMPLE_COUNT_1_BIT ? VK_IMAGE_LAYOUT_PRESENT_SRC_KHR : VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL;
 
     // Create a color attachment reference to be used with subpass
     VkAttachmentReference colorAttachmentRef = {};
@@ -76,7 +76,7 @@ void Renderer::CreateRenderPass() {
     VkFormat depthFormat = device->GetInstance()->GetSupportedFormat({ VK_FORMAT_D32_SFLOAT, VK_FORMAT_D32_SFLOAT_S8_UINT, VK_FORMAT_D24_UNORM_S8_UINT }, VK_IMAGE_TILING_OPTIMAL, VK_FORMAT_FEATURE_DEPTH_STENCIL_ATTACHMENT_BIT);
     VkAttachmentDescription depthAttachment = {};
     depthAttachment.format = depthFormat;
-    depthAttachment.samples = VK_SAMPLE_COUNT_1_BIT;
+    depthAttachment.samples = msaaSamples;
     depthAttachment.loadOp = VK_ATTACHMENT_LOAD_OP_CLEAR;
     depthAttachment.storeOp = VK_ATTACHMENT_STORE_OP_DONT_CARE;
     depthAttachment.stencilLoadOp = VK_ATTACHMENT_LOAD_OP_DONT_CARE;
@@ -89,14 +89,34 @@ void Renderer::CreateRenderPass() {
     depthAttachmentRef.attachment = 1;
     depthAttachmentRef.layout = VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL;
 
+	// Create a color resolve attachment
+    VkAttachmentDescription colorAttachmentResolve{};
+    colorAttachmentResolve.format = swapChain->GetVkImageFormat();
+    colorAttachmentResolve.samples = VK_SAMPLE_COUNT_1_BIT;
+    colorAttachmentResolve.loadOp = VK_ATTACHMENT_LOAD_OP_DONT_CARE;
+    colorAttachmentResolve.storeOp = VK_ATTACHMENT_STORE_OP_STORE;
+    colorAttachmentResolve.stencilLoadOp = VK_ATTACHMENT_LOAD_OP_DONT_CARE;
+    colorAttachmentResolve.stencilStoreOp = VK_ATTACHMENT_STORE_OP_DONT_CARE;
+    colorAttachmentResolve.initialLayout = VK_IMAGE_LAYOUT_UNDEFINED;
+    colorAttachmentResolve.finalLayout = VK_IMAGE_LAYOUT_PRESENT_SRC_KHR;
+
+    VkAttachmentReference colorAttachmentResolveRef{};
+    colorAttachmentResolveRef.attachment = 2;
+    colorAttachmentResolveRef.layout = VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL;
+
     // Create subpass description
     VkSubpassDescription subpass = {};
     subpass.pipelineBindPoint = VK_PIPELINE_BIND_POINT_GRAPHICS;
     subpass.colorAttachmentCount = 1;
     subpass.pColorAttachments = &colorAttachmentRef;
     subpass.pDepthStencilAttachment = &depthAttachmentRef;
+	subpass.pResolveAttachments = msaaSamples == VK_SAMPLE_COUNT_1_BIT ? nullptr : &colorAttachmentResolveRef;
 
-    std::array<VkAttachmentDescription, 2> attachments = { colorAttachment, depthAttachment };
+    std::vector<VkAttachmentDescription> attachments;
+    if (msaaSamples != VK_SAMPLE_COUNT_1_BIT)
+        attachments = {colorAttachment, depthAttachment, colorAttachmentResolve};
+    else
+		attachments = { colorAttachment, depthAttachment };
 
     // Specify subpass dependency
     VkSubpassDependency dependency = {};
@@ -195,9 +215,62 @@ void Renderer::CreateTimeDescriptorSetLayout() {
 }
 
 void Renderer::CreateComputeDescriptorSetLayout() {
-    // TODO: Create the descriptor set layout for the compute pipeline
-    // Remember this is like a class definition stating why types of information
-    // will be stored at each binding
+    // create blades buffer dsl
+	VkDescriptorSetLayoutBinding bladesBufferLayoutBinding = {};
+	bladesBufferLayoutBinding.binding = 0;
+	bladesBufferLayoutBinding.descriptorType = VK_DESCRIPTOR_TYPE_STORAGE_BUFFER;
+	bladesBufferLayoutBinding.descriptorCount = 1;
+	bladesBufferLayoutBinding.stageFlags = VK_SHADER_STAGE_COMPUTE_BIT;
+	bladesBufferLayoutBinding.pImmutableSamplers = nullptr;
+
+    std::vector<VkDescriptorSetLayoutBinding> bindings = { bladesBufferLayoutBinding };
+
+	VkDescriptorSetLayoutCreateInfo bladesBufferLayoutInfo = {};
+	bladesBufferLayoutInfo.sType = VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO;
+	bladesBufferLayoutInfo.bindingCount = static_cast<uint32_t>(bindings.size());
+	bladesBufferLayoutInfo.pBindings = bindings.data();
+
+    if (vkCreateDescriptorSetLayout(logicalDevice, &bladesBufferLayoutInfo, nullptr, &bladesBufferDescriptorSetLayout) != VK_SUCCESS) {
+        throw std::runtime_error("Failed to create descriptor set layout");
+    }
+
+	// create culled blades buffer dsl
+	VkDescriptorSetLayoutBinding culledBladesBufferLayoutBinding = {};
+	culledBladesBufferLayoutBinding.binding = 0;
+	culledBladesBufferLayoutBinding.descriptorType = VK_DESCRIPTOR_TYPE_STORAGE_BUFFER;
+	culledBladesBufferLayoutBinding.descriptorCount = 1;
+	culledBladesBufferLayoutBinding.stageFlags = VK_SHADER_STAGE_ALL;
+	culledBladesBufferLayoutBinding.pImmutableSamplers = nullptr;
+
+	bindings[0] = culledBladesBufferLayoutBinding;
+
+	VkDescriptorSetLayoutCreateInfo culledBladesBufferLayoutInfo = {};
+	culledBladesBufferLayoutInfo.sType = VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO;
+	culledBladesBufferLayoutInfo.bindingCount = static_cast<uint32_t>(bindings.size());
+	culledBladesBufferLayoutInfo.pBindings = bindings.data();
+
+	if (vkCreateDescriptorSetLayout(logicalDevice, &culledBladesBufferLayoutInfo, nullptr, &culledBladesBufferDescriptorSetLayout) != VK_SUCCESS) {
+		throw std::runtime_error("Failed to create descriptor set layout");
+	}
+
+	// create num blades buffer dsl
+	VkDescriptorSetLayoutBinding numBladesBufferLayoutBinding = {};
+	numBladesBufferLayoutBinding.binding = 0;
+	numBladesBufferLayoutBinding.descriptorType = VK_DESCRIPTOR_TYPE_STORAGE_BUFFER;
+	numBladesBufferLayoutBinding.descriptorCount = 1;
+	numBladesBufferLayoutBinding.stageFlags = VK_SHADER_STAGE_ALL;
+	numBladesBufferLayoutBinding.pImmutableSamplers = nullptr;
+
+	bindings[0] = numBladesBufferLayoutBinding;
+
+	VkDescriptorSetLayoutCreateInfo numBladesBufferLayoutInfo = {};
+	numBladesBufferLayoutInfo.sType = VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO;
+	numBladesBufferLayoutInfo.bindingCount = static_cast<uint32_t>(bindings.size());
+	numBladesBufferLayoutInfo.pBindings = bindings.data();
+
+	if (vkCreateDescriptorSetLayout(logicalDevice, &numBladesBufferLayoutInfo, nullptr, &numBladesDescriptorSetLayout) != VK_SUCCESS) {
+		throw std::runtime_error("Failed to create descriptor set layout");
+	}
 }
 
 void Renderer::CreateDescriptorPool() {
@@ -215,14 +288,21 @@ void Renderer::CreateDescriptorPool() {
         // Time (compute)
         { VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER , 1 },
 
-        // TODO: Add any additional types and counts of descriptors you will need to allocate
+        // blades buffer
+        {VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, static_cast<uint32_t>(scene->GetBlades().size())},
+
+		// culled blades buffer
+		{VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, static_cast<uint32_t>(scene->GetBlades().size())},
+
+		// num blades buffer
+		{VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, static_cast<uint32_t>(scene->GetBlades().size())},
     };
 
     VkDescriptorPoolCreateInfo poolInfo = {};
     poolInfo.sType = VK_STRUCTURE_TYPE_DESCRIPTOR_POOL_CREATE_INFO;
     poolInfo.poolSizeCount = static_cast<uint32_t>(poolSizes.size());
     poolInfo.pPoolSizes = poolSizes.data();
-    poolInfo.maxSets = 5;
+    poolInfo.maxSets = 5 + 3 * scene->GetBlades().size();
 
     if (vkCreateDescriptorPool(logicalDevice, &poolInfo, nullptr, &descriptorPool) != VK_SUCCESS) {
         throw std::runtime_error("Failed to create descriptor pool");
@@ -318,8 +398,43 @@ void Renderer::CreateModelDescriptorSets() {
 }
 
 void Renderer::CreateGrassDescriptorSets() {
-    // TODO: Create Descriptor sets for the grass.
-    // This should involve creating descriptor sets which point to the model matrix of each group of grass blades
+    grassDescriptorSets.resize(scene->GetBlades().size());
+
+    // Describe the desciptor set
+    VkDescriptorSetLayout layouts[] = { modelDescriptorSetLayout };
+    VkDescriptorSetAllocateInfo allocInfo = {};
+    allocInfo.sType = VK_STRUCTURE_TYPE_DESCRIPTOR_SET_ALLOCATE_INFO;
+    allocInfo.descriptorPool = descriptorPool;
+    allocInfo.descriptorSetCount = static_cast<uint32_t>(grassDescriptorSets.size());
+    allocInfo.pSetLayouts = layouts;
+
+    // Allocate descriptor sets
+    if (vkAllocateDescriptorSets(logicalDevice, &allocInfo, grassDescriptorSets.data()) != VK_SUCCESS) {
+        throw std::runtime_error("Failed to allocate grass descriptor set");
+    }
+
+    std::vector<VkWriteDescriptorSet> descriptorWrites(grassDescriptorSets.size());
+
+    for (uint32_t i = 0; i < scene->GetBlades().size(); ++i) {
+        VkDescriptorBufferInfo grassBufferInfo = {};
+        grassBufferInfo.buffer = scene->GetBlades()[i]->GetModelBuffer();
+        grassBufferInfo.offset = 0;
+        grassBufferInfo.range = sizeof(ModelBufferObject);
+
+        descriptorWrites[i].sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET;
+        descriptorWrites[i].dstSet = grassDescriptorSets[i];
+        descriptorWrites[i].dstBinding = 0;
+        descriptorWrites[i].dstArrayElement = 0;
+        descriptorWrites[i].descriptorType = VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER;
+        descriptorWrites[i].descriptorCount = 1;
+        descriptorWrites[i].pBufferInfo = &grassBufferInfo;
+        descriptorWrites[i].pImageInfo = nullptr;
+        descriptorWrites[i].pTexelBufferView = nullptr;
+    }
+
+    // Update descriptor sets
+    vkUpdateDescriptorSets(logicalDevice, static_cast<uint32_t>(descriptorWrites.size()), descriptorWrites.data(), 0, nullptr);
+
 }
 
 void Renderer::CreateTimeDescriptorSet() {
@@ -358,8 +473,91 @@ void Renderer::CreateTimeDescriptorSet() {
 }
 
 void Renderer::CreateComputeDescriptorSets() {
-    // TODO: Create Descriptor sets for the compute pipeline
-    // The descriptors should point to Storage buffers which will hold the grass blades, the culled grass blades, and the output number of grass blades 
+    bladesBufferDescriptorSets.resize(scene->GetBlades().size());
+	culledBladesBufferDescriptorSets.resize(scene->GetBlades().size());
+	numBladesDescriptorSets.resize(scene->GetBlades().size());
+
+	// blades buffer descriptor set allocation
+    VkDescriptorSetLayout layouts[] = { bladesBufferDescriptorSetLayout };
+	VkDescriptorSetAllocateInfo allocInfo = {};
+	allocInfo.sType = VK_STRUCTURE_TYPE_DESCRIPTOR_SET_ALLOCATE_INFO;
+	allocInfo.descriptorPool = descriptorPool;
+	allocInfo.descriptorSetCount = static_cast<uint32_t>(bladesBufferDescriptorSets.size());
+	allocInfo.pSetLayouts = layouts;
+
+	if (vkAllocateDescriptorSets(logicalDevice, &allocInfo, bladesBufferDescriptorSets.data()) != VK_SUCCESS) {
+		throw std::runtime_error("Failed to allocate descriptor set");
+	}
+
+	// cull blades buffer descriptor set allocation
+	layouts[0] = culledBladesBufferDescriptorSetLayout;
+	if (vkAllocateDescriptorSets(logicalDevice, &allocInfo, culledBladesBufferDescriptorSets.data()) != VK_SUCCESS) {
+		throw std::runtime_error("Failed to allocate descriptor set");
+	}
+
+	// num blades buffer descriptor set allocation
+	layouts[0] = numBladesDescriptorSetLayout;
+	if (vkAllocateDescriptorSets(logicalDevice, &allocInfo, numBladesDescriptorSets.data()) != VK_SUCCESS) {
+		throw std::runtime_error("Failed to allocate descriptor set");
+	}
+
+    std::vector<VkWriteDescriptorSet> bladesBufferDescriptorWrites(bladesBufferDescriptorSets.size());
+	std::vector<VkWriteDescriptorSet> culledBladesBufferDescriptorWrites(culledBladesBufferDescriptorSets.size());
+	std::vector<VkWriteDescriptorSet> numBladesDescriptorWrites(numBladesDescriptorSets.size());
+
+    for (uint32_t i = 0; i < scene->GetBlades().size(); ++i)
+    {
+        VkDescriptorBufferInfo bladesBufferInfo = {};
+        bladesBufferInfo.buffer = scene->GetBlades()[i]->GetBladesBuffer();
+        bladesBufferInfo.offset = 0;
+		bladesBufferInfo.range = sizeof(Blade) * NUM_BLADES;
+
+        bladesBufferDescriptorWrites[i].sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET;
+        bladesBufferDescriptorWrites[i].dstSet = bladesBufferDescriptorSets[i];
+        bladesBufferDescriptorWrites[i].dstBinding = 0;
+        bladesBufferDescriptorWrites[i].dstArrayElement = 0;
+        bladesBufferDescriptorWrites[i].descriptorType = VK_DESCRIPTOR_TYPE_STORAGE_BUFFER;
+        bladesBufferDescriptorWrites[i].descriptorCount = 1;
+        bladesBufferDescriptorWrites[i].pBufferInfo = &bladesBufferInfo;
+        bladesBufferDescriptorWrites[i].pImageInfo = nullptr;
+        bladesBufferDescriptorWrites[i].pTexelBufferView = nullptr;
+
+		VkDescriptorBufferInfo culledBladesBufferInfo = {};
+		culledBladesBufferInfo.buffer = scene->GetBlades()[i]->GetCulledBladesBuffer();
+		culledBladesBufferInfo.offset = 0;
+		culledBladesBufferInfo.range = sizeof(Blade) * NUM_BLADES;
+
+		culledBladesBufferDescriptorWrites[i].sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET;
+		culledBladesBufferDescriptorWrites[i].dstSet = culledBladesBufferDescriptorSets[i];
+		culledBladesBufferDescriptorWrites[i].dstBinding = 0;
+		culledBladesBufferDescriptorWrites[i].dstArrayElement = 0;
+		culledBladesBufferDescriptorWrites[i].descriptorType = VK_DESCRIPTOR_TYPE_STORAGE_BUFFER;
+		culledBladesBufferDescriptorWrites[i].descriptorCount = 1;
+		culledBladesBufferDescriptorWrites[i].pBufferInfo = &culledBladesBufferInfo;
+		culledBladesBufferDescriptorWrites[i].pImageInfo = nullptr;
+		culledBladesBufferDescriptorWrites[i].pTexelBufferView = nullptr;
+
+		VkDescriptorBufferInfo numBladesBufferInfo = {};
+		numBladesBufferInfo.buffer = scene->GetBlades()[i]->GetNumBladesBuffer();
+		numBladesBufferInfo.offset = 0;
+		numBladesBufferInfo.range = sizeof(BladeDrawIndirect);
+
+		numBladesDescriptorWrites[i].sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET;
+		numBladesDescriptorWrites[i].dstSet = numBladesDescriptorSets[i];
+		numBladesDescriptorWrites[i].dstBinding = 0;
+		numBladesDescriptorWrites[i].dstArrayElement = 0;
+		numBladesDescriptorWrites[i].descriptorType = VK_DESCRIPTOR_TYPE_STORAGE_BUFFER;
+		numBladesDescriptorWrites[i].descriptorCount = 1;
+		numBladesDescriptorWrites[i].pBufferInfo = &numBladesBufferInfo;
+		numBladesDescriptorWrites[i].pImageInfo = nullptr;
+		numBladesDescriptorWrites[i].pTexelBufferView = nullptr;
+    }
+
+	// Update descriptor sets
+	vkUpdateDescriptorSets(logicalDevice, static_cast<uint32_t>(bladesBufferDescriptorWrites.size()), bladesBufferDescriptorWrites.data(), 0, nullptr);
+	vkUpdateDescriptorSets(logicalDevice, static_cast<uint32_t>(culledBladesBufferDescriptorWrites.size()), culledBladesBufferDescriptorWrites.data(), 0, nullptr);
+	vkUpdateDescriptorSets(logicalDevice, static_cast<uint32_t>(numBladesDescriptorWrites.size()), numBladesDescriptorWrites.data(), 0, nullptr);
+	
 }
 
 void Renderer::CreateGraphicsPipeline() {
@@ -439,7 +637,7 @@ void Renderer::CreateGraphicsPipeline() {
     VkPipelineMultisampleStateCreateInfo multisampling = {};
     multisampling.sType = VK_STRUCTURE_TYPE_PIPELINE_MULTISAMPLE_STATE_CREATE_INFO;
     multisampling.sampleShadingEnable = VK_FALSE;
-    multisampling.rasterizationSamples = VK_SAMPLE_COUNT_1_BIT;
+    multisampling.rasterizationSamples = msaaSamples;
     multisampling.minSampleShading = 1.0f;
     multisampling.pSampleMask = nullptr;
     multisampling.alphaToCoverageEnable = VK_FALSE;
@@ -613,7 +811,7 @@ void Renderer::CreateGrassPipeline() {
     VkPipelineMultisampleStateCreateInfo multisampling = {};
     multisampling.sType = VK_STRUCTURE_TYPE_PIPELINE_MULTISAMPLE_STATE_CREATE_INFO;
     multisampling.sampleShadingEnable = VK_FALSE;
-    multisampling.rasterizationSamples = VK_SAMPLE_COUNT_1_BIT;
+    multisampling.rasterizationSamples = msaaSamples;
     multisampling.minSampleShading = 1.0f;
     multisampling.pSampleMask = nullptr;
     multisampling.alphaToCoverageEnable = VK_FALSE;
@@ -716,8 +914,8 @@ void Renderer::CreateComputePipeline() {
     computeShaderStageInfo.module = computeShaderModule;
     computeShaderStageInfo.pName = "main";
 
-    // TODO: Add the compute dsecriptor set layout you create to this list
-    std::vector<VkDescriptorSetLayout> descriptorSetLayouts = { cameraDescriptorSetLayout, timeDescriptorSetLayout };
+    std::vector<VkDescriptorSetLayout> descriptorSetLayouts = { cameraDescriptorSetLayout, timeDescriptorSetLayout,
+        bladesBufferDescriptorSetLayout, culledBladesBufferDescriptorSetLayout, numBladesDescriptorSetLayout};
 
     // Create pipeline layout
     VkPipelineLayoutCreateInfo pipelineLayoutInfo = {};
@@ -791,7 +989,8 @@ void Renderer::CreateFrameResources() {
         VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT,
         VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT,
         depthImage,
-        depthImageMemory
+        depthImageMemory,
+        msaaSamples
     );
 
     depthImageView = Image::CreateView(device, depthImage, depthFormat, VK_IMAGE_ASPECT_DEPTH_BIT);
@@ -799,14 +998,31 @@ void Renderer::CreateFrameResources() {
     // Transition the image for use as depth-stencil
     Image::TransitionLayout(device, graphicsCommandPool, depthImage, depthFormat, VK_IMAGE_LAYOUT_UNDEFINED, VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL);
 
+    // color resource
+	Image::Create(device,
+		swapChain->GetVkExtent().width,
+		swapChain->GetVkExtent().height,
+        swapChain->GetVkImageFormat(),
+		VK_IMAGE_TILING_OPTIMAL,
+        VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT,
+		VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT,
+		colorImage,
+		colorImageMemory,
+		msaaSamples
+	);
+
+	colorImageView = Image::CreateView(device, colorImage, swapChain->GetVkImageFormat(), VK_IMAGE_ASPECT_COLOR_BIT);
+
+	//Image::TransitionLayout(device, graphicsCommandPool, colorImage, swapChain->GetVkImageFormat(), VK_IMAGE_LAYOUT_UNDEFINED, VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL);
     
     // CREATE FRAMEBUFFERS
     framebuffers.resize(swapChain->GetCount());
     for (size_t i = 0; i < swapChain->GetCount(); i++) {
-        std::vector<VkImageView> attachments = {
-            imageViews[i],
-            depthImageView
-        };
+        std::vector<VkImageView> attachments;
+		if (msaaSamples != VK_SAMPLE_COUNT_1_BIT)
+			attachments = { colorImageView, depthImageView, imageViews[i] };
+		else
+			attachments = { imageViews[i], depthImageView };
 
         VkFramebufferCreateInfo framebufferInfo = {};
         framebufferInfo.sType = VK_STRUCTURE_TYPE_FRAMEBUFFER_CREATE_INFO;
@@ -832,6 +1048,10 @@ void Renderer::DestroyFrameResources() {
     vkDestroyImageView(logicalDevice, depthImageView, nullptr);
     vkFreeMemory(logicalDevice, depthImageMemory, nullptr);
     vkDestroyImage(logicalDevice, depthImage, nullptr);
+
+    vkDestroyImageView(logicalDevice, colorImageView, nullptr);
+    vkFreeMemory(logicalDevice, colorImageMemory, nullptr);
+    vkDestroyImage(logicalDevice, colorImage, nullptr);
 
     for (size_t i = 0; i < framebuffers.size(); i++) {
         vkDestroyFramebuffer(logicalDevice, framebuffers[i], nullptr);
@@ -884,6 +1104,14 @@ void Renderer::RecordComputeCommandBuffer() {
     vkCmdBindDescriptorSets(computeCommandBuffer, VK_PIPELINE_BIND_POINT_COMPUTE, computePipelineLayout, 1, 1, &timeDescriptorSet, 0, nullptr);
 
     // TODO: For each group of blades bind its descriptor set and dispatch
+	uint32_t groupCnt = glm::ceil(NUM_BLADES / 32);
+	for (uint32_t i = 0; i < scene->GetBlades().size(); ++i) {
+		vkCmdBindDescriptorSets(computeCommandBuffer, VK_PIPELINE_BIND_POINT_COMPUTE, computePipelineLayout, 2, 1, &bladesBufferDescriptorSets[i], 0, nullptr);
+		vkCmdBindDescriptorSets(computeCommandBuffer, VK_PIPELINE_BIND_POINT_COMPUTE, computePipelineLayout, 3, 1, &culledBladesBufferDescriptorSets[i], 0, nullptr);
+		vkCmdBindDescriptorSets(computeCommandBuffer, VK_PIPELINE_BIND_POINT_COMPUTE, computePipelineLayout, 4, 1, &numBladesDescriptorSets[i], 0, nullptr);
+
+		vkCmdDispatch(computeCommandBuffer, groupCnt, 1, 1);
+	}
 
     // ~ End recording ~
     if (vkEndCommandBuffer(computeCommandBuffer) != VK_SUCCESS) {
@@ -975,14 +1203,12 @@ void Renderer::RecordCommandBuffers() {
         for (uint32_t j = 0; j < scene->GetBlades().size(); ++j) {
             VkBuffer vertexBuffers[] = { scene->GetBlades()[j]->GetCulledBladesBuffer() };
             VkDeviceSize offsets[] = { 0 };
-            // TODO: Uncomment this when the buffers are populated
-            // vkCmdBindVertexBuffers(commandBuffers[i], 0, 1, vertexBuffers, offsets);
+            vkCmdBindVertexBuffers(commandBuffers[i], 0, 1, vertexBuffers, offsets);
 
-            // TODO: Bind the descriptor set for each grass blades model
+            vkCmdBindDescriptorSets(commandBuffers[i], VK_PIPELINE_BIND_POINT_GRAPHICS, grassPipelineLayout, 1, 1, &grassDescriptorSets[j], 0, nullptr);
 
             // Draw
-            // TODO: Uncomment this when the buffers are populated
-            // vkCmdDrawIndirect(commandBuffers[i], scene->GetBlades()[j]->GetNumBladesBuffer(), 0, 1, sizeof(BladeDrawIndirect));
+            vkCmdDrawIndirect(commandBuffers[i], scene->GetBlades()[j]->GetNumBladesBuffer(), 0, 1, sizeof(BladeDrawIndirect));
         }
 
         // End render pass
@@ -1057,6 +1283,9 @@ Renderer::~Renderer() {
     vkDestroyDescriptorSetLayout(logicalDevice, cameraDescriptorSetLayout, nullptr);
     vkDestroyDescriptorSetLayout(logicalDevice, modelDescriptorSetLayout, nullptr);
     vkDestroyDescriptorSetLayout(logicalDevice, timeDescriptorSetLayout, nullptr);
+	vkDestroyDescriptorSetLayout(logicalDevice, bladesBufferDescriptorSetLayout, nullptr);
+	vkDestroyDescriptorSetLayout(logicalDevice, culledBladesBufferDescriptorSetLayout, nullptr);
+	vkDestroyDescriptorSetLayout(logicalDevice, numBladesDescriptorSetLayout, nullptr);
 
     vkDestroyDescriptorPool(logicalDevice, descriptorPool, nullptr);
 
