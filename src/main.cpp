@@ -5,6 +5,8 @@
 #include "Camera.h"
 #include "Scene.h"
 #include "Image.h"
+#include <chrono>
+#include <iostream>
 
 Device* device;
 SwapChain* swapChain;
@@ -16,7 +18,7 @@ namespace {
         if (width == 0 || height == 0) return;
 
         vkDeviceWaitIdle(device->GetVkDevice());
-        swapChain->Recreate();
+        swapChain->Recreate(width,height);
         renderer->RecreateFrameResources();
     }
 
@@ -143,12 +145,28 @@ int main() {
     glfwSetMouseButtonCallback(GetGLFWWindow(), mouseDownCallback);
     glfwSetCursorPosCallback(GetGLFWWindow(), mouseMoveCallback);
 
+    int frameCount = 0;
+    float fps = 0.0;
+    double lastTime = glfwGetTime();
+    double totalTime = 0.0;
+    
     while (!ShouldQuit()) {
         glfwPollEvents();
         scene->UpdateTime();
         renderer->Frame();
+#if 0 // for fps
+        frameCount++;
+        auto currentTime = glfwGetTime();
+        if (currentTime - lastTime >= 1.0) {
+			fps += static_cast<float>(frameCount) / (currentTime - lastTime);
+            totalTime += currentTime - lastTime;
+			frameCount = 0;
+			lastTime = currentTime;
+		}
+        std::cout << "FPS: " << fps / totalTime << std::endl;
+#endif
     }
-
+ 
     vkDeviceWaitIdle(device->GetVkDevice());
 
     vkDestroyImage(device->GetVkDevice(), grassImage, nullptr);
