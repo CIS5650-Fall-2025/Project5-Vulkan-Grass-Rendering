@@ -82,6 +82,8 @@ The performance analysis is where you will investigate how...
 Your renderer handles varying numbers of grass blades
 The improvement you get by culling using each of the three culling tests
 
+### Baseline
+
 ### Culling
 
 ### Tessellation

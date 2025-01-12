@@ -16,7 +16,9 @@ namespace {
         if (width == 0 || height == 0) return;
 
         vkDeviceWaitIdle(device->GetVkDevice());
-        swapChain->Recreate();
+
+        // Added fix for window resize bug
+        swapChain->Recreate(width, height);
         renderer->RecreateFrameResources();
     }
 
