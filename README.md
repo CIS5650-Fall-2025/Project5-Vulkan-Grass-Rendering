@@ -1,16 +1,21 @@
 <h1 align="center">Vulkan Grass Rendering </h1>
 
-<small>**University of Pennsylvania, CIS 565: GPU Programming and Architecture, Project 5**</small>
+<p align="center"><small><b>University of Pennsylvania, CIS 565: GPU Programming and Architecture, Project 5</small></b></p>
 
-#### Nadine Adnane
- * [LinkedIn](https://www.linkedin.com/in/nadnane/)
+---
+
+<p align="center"><img src="img/pretty_result.gif" width=500>
+</p>
+
+<!--#### Nadine Adnane-->
+<!-- * [LinkedIn](https://www.linkedin.com/in/nadnane/)-->
  
-* tested on a laptop with the following specs: 
+<!--* tested on a laptop with the following specs: -->
 
-* **Machine:** ASUS ROG Zephyrus M16 
-* **OS:** Windows 11
-* **Processor:** 12th Gen Intel(R) Core(TM) i9-12900H, 2500 Mhz, 14 Core(s), 20 Logical Processor(s) 
-* **GPU:** NVIDIA GeForce RTX 3070 Ti Laptop GPU
+<!--* **Machine:** ASUS ROG Zephyrus M16 -->
+<!--* **OS:** Windows 11-->
+<!--* **Processor:** 12th Gen Intel(R) Core(TM) i9-12900H, 2500 Mhz, 14 Core(s), 20 Logical Processor(s) -->
+<!--* **GPU:** NVIDIA GeForce RTX 3070 Ti Laptop GPU-->
 
 ## Introduction
 This project is my first exploration of the Vulkan API. Vulkan is a graphics and compute API that allows for high-efficiency, cross-platform access to GPUs. Vulkan is currently the industry's only open standard modern GPU API, allowing developers to write applications that are portable to a wide variety of platforms, and it includes the latest graphics technologies such as ray tracing.
@@ -55,7 +60,7 @@ The project can be built using CMake 3.30.3.
 </details>
 
 
-## Grass
+## Grass Rendering
 
 ## Force Simulation
 * Gravity
@@ -63,7 +68,7 @@ The project can be built using CMake 3.30.3.
 * Wind 
 * Total Force 
 
-## Grass Blade Culling
+## Culling
 * Orientation culling
 * View-frustum culling
 * Distance culling
