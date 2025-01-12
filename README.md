@@ -74,7 +74,7 @@ The project can be built using CMake 3.30.3.
 * Distance culling
 
 ## Tessellation
-Distance Tessellation
+Distance-based LOD Tessellation
 
 ## Performance Analysis
 The performance analysis is where you will investigate how...
