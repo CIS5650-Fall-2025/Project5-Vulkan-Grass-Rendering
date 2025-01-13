@@ -5,7 +5,7 @@
 ---
 
 
-<p align="center"><img src="img/pretty_result.gif" width=500>
+<p align="center"><img src="img/test.gif" width=500>
 </p>
 
 <!--#### Nadine Adnane-->
