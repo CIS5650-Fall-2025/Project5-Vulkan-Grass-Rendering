@@ -4,6 +4,7 @@
 
 ---
 
+
 <p align="center"><img src="img/pretty_result.gif" width=500>
 </p>
 
@@ -26,7 +27,7 @@ In this project, I set out to implement a grass simulator and renderer using Vul
 <details open><summary> 
 Click here for details on how to build and run this project.
 </summary>
-    
+<br></br>
 
 This project was developed using Vulkan SDK version 1.3.296 and Visual Studio 2019, and was tested on a laptop with the following specs:
 
@@ -77,19 +78,16 @@ The project can be built using CMake 3.30.3.
 Distance-based LOD Tessellation
 
 ## Performance Analysis
-The performance analysis is where you will investigate how...
 
-Your renderer handles varying numbers of grass blades
-The improvement you get by culling using each of the three culling tests
+### Number of Blades vs. FPS
+<p align="center"><img src="img/graph1.png" width=800>
 
-### Baseline
+### Culling vs. FPS
 
-### Culling
-
-### Tessellation
+### Tessellation vs. FPS
 
 ## Bloopers, Extras, & Final Thoughts
-Overall, I really enjoyed implementing this project. 
+Overall, I really enjoyed implementing this project! I think it was a good way to get my feet wet in terms of working with the Vulkan API for the first time. It was also nice to have the paper as a guide for the implementation. 
 
 
 ## Meet the Dev! :wave:
@@ -99,7 +97,7 @@ Overall, I really enjoyed implementing this project.
 <p align="center">Hi, I'm Nadine! :)</br>
 Questions? Comments? Just want to say hi back?</br>
 Contact me here: </br>
-<a href="nadnane@seas.upenn.edu">Email </a>  | 
+<a href="mailto:nadnane@seas.upenn.edu">Email </a>  | 
 <a href="https://www.linkedin.com/in/nadnane/"> LinkedIn </a>
 </p>
 
