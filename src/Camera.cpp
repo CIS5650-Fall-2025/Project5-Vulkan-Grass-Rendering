@@ -46,6 +46,18 @@ void Camera::MoveUp(float amount) {
 }
 
 
+void Camera::MoveAlongGroundForward(float amount) {
+    glm::vec3 forward = glm::normalize(lookAt - position);
+    glm::vec3 flatForward = glm::normalize(glm::vec3(forward.x, 0.0f, forward.z)); // Project to XZ plane
+
+    position += flatForward * amount;
+    lookAt += flatForward * amount;
+
+    cameraBufferObject.viewMatrix = glm::lookAt(position, lookAt, up);
+    memcpy(mappedData, &cameraBufferObject, sizeof(CameraBufferObject));
+}
+
+
 
 VkBuffer Camera::GetBuffer() const {
     return buffer;

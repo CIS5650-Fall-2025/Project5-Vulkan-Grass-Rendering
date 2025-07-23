@@ -335,6 +335,11 @@ void Renderer::CreateDescriptorPool() {
 }
 
 
+VkDescriptorPool Renderer::GetDescriptorPool() const {
+    return descriptorPool; 
+}
+
+
 
 void Renderer::CreateCameraDescriptorSet() {
     // Describe the desciptor set
@@ -465,7 +470,6 @@ void Renderer::CreateGrassDescriptorSets() {
 
 
     for (uint32_t i = 0; i < scene->GetBlades().size(); ++i) {
-        bufferInfos[i].buffer = scene->GetBlades()[i]->GetTransformationBuffer();
         bufferInfos[i].buffer = scene->GetBlades()[i]->GetModelBuffer();
         //bufferInfos[i].offset = 0;
         bufferInfos[i].range = sizeof(ModelBufferObject);
@@ -1279,6 +1283,46 @@ void Renderer::RecordCommandBuffers() {
         if (vkEndCommandBuffer(commandBuffers[i]) != VK_SUCCESS) {
             throw std::runtime_error("Failed to record command buffer");
         }
+    }
+}
+
+
+void Renderer::UpdateScene(Device* device, TerrainManager* terrainManager, VkCommandPool transferCommandPool, Scene* scene, VkImage grassImage) {
+
+    glm::vec3 camPos = camera->GetPosition();
+    constexpr float tileSnapThreshold = 0.25f;
+    int currentTileX = static_cast<int>(std::floor((camPos.x + tileSnapThreshold) / terrainManager->GetTileSize()));
+    int currentTileZ = static_cast<int>(std::floor((camPos.z + tileSnapThreshold) / terrainManager->GetTileSize()));
+
+
+    terrainManager->Update(device, transferCommandPool, scene, grassImage, camPos.x, camPos.z);
+    terrainManager->GeneratePendingTilesPerFrame(device, transferCommandPool, scene, grassImage, /*tilesPerFrame=*/2);
+    //terrainManager->RemoveDistantTiles(scene, camPos.x, camPos.z); //Incorrect! cannot do deletion at the same frame with others
+    terrainManager->CleanupDeletedTiles();
+
+    size_t currentBladeCount = scene->GetBlades().size();
+
+    if (currentTileX != lastTileX || currentTileZ != lastTileZ) {
+        lastTileX = currentTileX;
+        lastTileZ = currentTileZ;
+        std::cout << lastTileX << "   " << lastTileZ  << std::endl;
+        //std::cout << "New camera pos detected, updating renderer..." << std::endl;
+
+        vkDeviceWaitIdle(device->GetVkDevice());
+
+        terrainManager->RemoveDistantTiles(scene, camPos.x, camPos.z);
+
+        vkDestroyDescriptorPool(device->GetVkDevice(), descriptorPool, nullptr);
+        CreateDescriptorPool();
+
+        CreateCameraDescriptorSet();
+        CreateModelDescriptorSets();
+        CreateGrassDescriptorSets();
+        CreateTimeDescriptorSet();
+        CreateComputeDescriptorSets();
+
+        RecordCommandBuffers();
+        RecordComputeCommandBuffer();
     }
 }
 

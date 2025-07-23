@@ -1,4 +1,4 @@
-#include <vulkan/vulkan.h>
+﻿#include <vulkan/vulkan.h>
 #include <iostream>
 #include "Instance.h"
 #include "Window.h"
@@ -176,12 +176,21 @@ namespace {
             case GLFW_KEY_E:
                 camera->MoveUp(1.0f);
                 break;
+            case GLFW_KEY_Z: // move forward on ground
+                camera->MoveAlongGroundForward(1.0f);
+                break;
+            case GLFW_KEY_X: // move backward on ground
+                camera->MoveAlongGroundForward(-1.0f);
+                break;
             }
         }
     }
 
 
 }
+
+
+
 
 int main() {
 
@@ -263,11 +272,10 @@ int main() {
 
     //terrainManager = new TerrainManager(device, transferCommandPool, scene, grassImage, tileSize, resolution, gridWidth, gridHeight, 1, 2);
 
-    terrainManager = new TerrainManager(device, transferCommandPool, scene, grassImage, tileSize, resolution, gridWidth, gridHeight);
 
-    for (auto* b : scene->GetBlades()) {
-        std::cout << b->GetNumBladesBuffer() << std::endl;
-    }
+    // Initialization
+    glm::vec3 camPos = camera->GetPosition();
+    terrainManager = new TerrainManager(tileSize, resolution);
 
 
     renderer = new Renderer(device, swapChain, scene, camera);
@@ -279,12 +287,16 @@ int main() {
     glfwSetKeyCallback(GetGLFWWindow(), keyCallback);
 
 
+
+    static size_t lastBladeCount = 0;
+
+
     while (!ShouldQuit()) {
         glfwPollEvents();
         scene->UpdateTime();
 
-        //terrainManager->Update(camera->GetPosition());
-
+        // Dynamically update terrain tiles based on camera movement
+        renderer->UpdateScene(device, terrainManager, transferCommandPool, scene, grassImage);
 
         // FPS logging
         static float fpsTimer = 0.0f;

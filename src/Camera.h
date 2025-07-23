@@ -48,5 +48,6 @@ public:
     void MoveForward(float amount);
     void MoveRight(float amount);
     void MoveUp(float amount);
+    void MoveAlongGroundForward(float amount);
 
 };

@@ -4,6 +4,18 @@
 #include "NoiseUtils.h"
 #include "Vertex.h"
 
+
+#include <unordered_map>
+#include <queue>
+#include <unordered_set>
+
+struct pair_hash {
+    std::size_t operator()(const std::pair<int, int>& p) const {
+        return std::hash<int>()(p.first) ^ (std::hash<int>()(p.second) << 1);
+    }
+};
+
+
 class Terrain : public Model {
 private: 
     float terrainSize;

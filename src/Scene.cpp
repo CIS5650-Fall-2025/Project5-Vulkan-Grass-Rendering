@@ -26,6 +26,36 @@ void Scene::AddBlades(Blades* blades) {
 }
 
 
+void Scene::AddModelAt(const std::pair<int, int>& key, Model* model) {
+    modelMap[key] = model;
+    models.push_back(model);
+}
+
+void Scene::AddBladesAt(const std::pair<int, int>& key, Blades* bladesPtr) {
+    bladesMap[key] = bladesPtr;
+    blades.push_back(bladesPtr);
+}
+
+void Scene::RemoveModelAt(const std::pair<int, int>& key) {
+    if (modelMap.count(key)) {
+        Model* model = modelMap[key];
+        models.erase(std::remove(models.begin(), models.end(), model), models.end());
+        //delete model;
+        modelMap.erase(key);
+    }
+}
+
+void Scene::RemoveBladesAt(const std::pair<int, int>& key) {
+    if (bladesMap.count(key)) {
+        Blades* b = bladesMap[key];
+        blades.erase(std::remove(blades.begin(), blades.end(), b), blades.end());
+        delete b;
+        bladesMap.erase(key);
+    }
+}
+
+
+
 
 float Scene::GetFPS() const { return fps; }
 

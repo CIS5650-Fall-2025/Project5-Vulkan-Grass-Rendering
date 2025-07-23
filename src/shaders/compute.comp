@@ -6,9 +6,9 @@
 #define WIND_FREQ             0.4
 #define STIFFNESS_COEFFICIENT 0.7
 
-#define ORIENT_CULL           1
-#define VIEW_FRUSTUM_CULL     1
-#define DIST_CULL             1
+#define ORIENT_CULL           0
+#define VIEW_FRUSTUM_CULL     0
+#define DIST_CULL             0
 
 #define ORIENTATION_THRESHOLD 0.6
 #define FRUSTUM_TOLERANCE     -0.2

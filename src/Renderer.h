@@ -5,6 +5,8 @@
 #include "Scene.h"
 #include "Camera.h"
 
+#include "TerrainManager.h"
+
 class Renderer {
 public:
     Renderer() = delete;
@@ -22,6 +24,8 @@ public:
     void CreateGrassDescriptorSetLayout();
 
     void CreateDescriptorPool();
+    VkDescriptorPool GetDescriptorPool() const;
+
 
     void CreateCameraDescriptorSet();
     void CreateModelDescriptorSets();
@@ -42,6 +46,9 @@ public:
     void RecordComputeCommandBuffer();
 
     void Frame();
+
+    void UpdateScene(Device* device, TerrainManager* terrainManager, VkCommandPool transferCommandPool, Scene* scene, VkImage grassImage);
+
 
 private:
     Device* device;
@@ -85,4 +92,9 @@ private:
 
     std::vector<VkCommandBuffer> commandBuffers;
     VkCommandBuffer computeCommandBuffer;
+
+
+    int lastTileX = INT_MIN;
+    int lastTileZ = INT_MIN;
+
 };

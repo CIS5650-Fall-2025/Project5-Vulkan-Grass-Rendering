@@ -3,6 +3,7 @@
 #include <glm/glm.hpp>
 #include <chrono>
 
+#include "Terrain.h"
 #include "Model.h"
 #include "Blades.h"
 
@@ -30,6 +31,9 @@ private:
     int frameCounter = 0;
     float timeAccumulator = 0.0f;
 
+    std::unordered_map<std::pair<int, int>, Model*, pair_hash> modelMap;
+    std::unordered_map<std::pair<int, int>, Blades*, pair_hash> bladesMap;
+
 
     high_resolution_clock::time_point startTime = high_resolution_clock::now();
 
@@ -43,6 +47,13 @@ public:
     
     void AddModel(Model* model);
     void AddBlades(Blades* blades);
+
+    void AddModelAt(const std::pair<int, int>& key, Model* model);
+    void AddBladesAt(const std::pair<int, int>& key, Blades* blades);
+
+    void RemoveModelAt(const std::pair<int, int>& key);
+    void RemoveBladesAt(const std::pair<int, int>& key);
+
 
     VkBuffer GetTimeBuffer() const;
 
