@@ -27,6 +27,17 @@ layout(location = 1) out vec4 tcs_WorldPos1[];
 layout(location = 2) out vec4 tcs_WorldPos2[];
 layout(location = 3) flat out int tcs_BladeType[];
 
+
+// Required built-in
+in gl_PerVertex {
+    vec4 gl_Position;
+} gl_in[];
+
+out gl_PerVertex {
+    vec4 gl_Position;
+} gl_out[];
+
+
 // ─────────────────────────────────────────────
 // Tessellation Configuration
 // ─────────────────────────────────────────────

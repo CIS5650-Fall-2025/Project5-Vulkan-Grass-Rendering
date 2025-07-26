@@ -285,7 +285,7 @@ void Renderer::CreateComputeDescriptorSetLayout() {
 
 void Renderer::CreateDescriptorPool() {
     // Describe which descriptor types that the descriptor sets will contain
-    std::vector<VkDescriptorPoolSize> poolSizes = {
+    std::vector<VkDescriptorPoolSize> rawPoolSizes = {
         // Camera
         { VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER , 1},
 
@@ -312,6 +312,15 @@ void Renderer::CreateDescriptorPool() {
         // used for culling, simulation, or animation of grass blades.
         { VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER , 1 },
     };
+
+    std::vector<VkDescriptorPoolSize> poolSizes;
+
+    for (const auto& entry : rawPoolSizes) {
+        if (entry.descriptorCount > 0) {
+            poolSizes.push_back(entry); // keep only if count > 0
+        }
+    }
+
 
     VkDescriptorPoolCreateInfo poolInfo = {};
     poolInfo.sType = VK_STRUCTURE_TYPE_DESCRIPTOR_POOL_CREATE_INFO;
@@ -390,6 +399,12 @@ void Renderer::CreateModelDescriptorSets() {
     //allocInfo.pSetLayouts = layouts;
     allocInfo.pSetLayouts = layouts.data();
 
+
+    if (allocInfo.descriptorSetCount == 0) {
+        return;
+    }
+
+
     // Allocate descriptor sets
     if (vkAllocateDescriptorSets(logicalDevice, &allocInfo, modelDescriptorSets.data()) != VK_SUCCESS) {
         throw std::runtime_error("Failed to allocate descriptor set");
@@ -459,6 +474,11 @@ void Renderer::CreateGrassDescriptorSets() {
     allocInfo.descriptorPool = descriptorPool;
     allocInfo.descriptorSetCount = static_cast<uint32_t>(grassDescriptorSets.size());
     allocInfo.pSetLayouts = layouts.data();
+
+    if (allocInfo.descriptorSetCount == 0) {
+        return;
+    }
+
 
     // Allocate descriptor sets
     if (vkAllocateDescriptorSets(logicalDevice, &allocInfo, grassDescriptorSets.data()) != VK_SUCCESS) {
@@ -541,6 +561,12 @@ void Renderer::CreateComputeDescriptorSets() {
     allocInfo.descriptorPool = descriptorPool;
     allocInfo.descriptorSetCount = static_cast<uint32_t>(bladesList.size());
     allocInfo.pSetLayouts = layouts.data();
+
+
+    if (allocInfo.descriptorSetCount == 0) {
+        return;
+    }
+
 
     if (vkAllocateDescriptorSets(logicalDevice, &allocInfo, computeDescriptorSets.data()) != VK_SUCCESS) {
         throw std::runtime_error("Failed to allocate compute descriptor sets");
