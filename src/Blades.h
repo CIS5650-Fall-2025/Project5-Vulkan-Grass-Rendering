@@ -4,13 +4,24 @@
 #include <array>
 #include "Model.h"
 
-constexpr static unsigned int NUM_BLADES = 1 << 13;
+constexpr static unsigned int NUM_BLADES = 1 << 15;
 constexpr static float MIN_HEIGHT = 1.3f;
 constexpr static float MAX_HEIGHT = 2.5f;
 constexpr static float MIN_WIDTH = 0.1f;
 constexpr static float MAX_WIDTH = 0.14f;
 constexpr static float MIN_BEND = 7.0f;
 constexpr static float MAX_BEND = 13.0f;
+
+struct Params {
+    glm::vec4 windDirection = glm::vec4(1.0f, 0.0f, 0.0f, 0.0f);
+    glm::vec4 lod = glm::vec4(15.0f, 20.0f, 25.0f, 30.0f);
+    glm::vec4 switches = glm::vec4(1.0f, 1.0f, 1.0f, 1.0f);
+    float windNoiseScale = 0.5f;
+    float windStrength = 1.0f;
+    float gravityStrength = 3.f;
+    float cullingScale = 1.2f;
+    float cullingDistance = 40.0f;
+};
 
 struct Blade {
     // Position and direction
@@ -74,15 +85,26 @@ private:
     VkBuffer bladesBuffer;
     VkBuffer culledBladesBuffer;
     VkBuffer numBladesBuffer;
+    VkBuffer paramUniformBuffer;
 
     VkDeviceMemory bladesBufferMemory;
     VkDeviceMemory culledBladesBufferMemory;
     VkDeviceMemory numBladesBufferMemory;
+	VkDeviceMemory paramUniformBufferMemory;
 
+    // Create the staging buffer
+    VkBuffer stagingBuffer;
+    VkBuffer paramStagingBuffer;
+    VkDeviceMemory stagingBufferMemory;
+	VkDeviceMemory paramStagingBufferMemory;
+    VkCommandPool transferCommandPool;
 public:
     Blades(Device* device, VkCommandPool commandPool, float planeDim);
     VkBuffer GetBladesBuffer() const;
     VkBuffer GetCulledBladesBuffer() const;
     VkBuffer GetNumBladesBuffer() const;
+    VkBuffer GetParamBuffer() const;
+	void ResetNumBladesBuffer();
+    void CopyParams(void* data);
     ~Blades();
 };

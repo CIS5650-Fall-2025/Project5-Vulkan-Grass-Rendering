@@ -4,6 +4,8 @@
 #include "SwapChain.h"
 #include "Scene.h"
 #include "Camera.h"
+struct ImDrawData;
+
 
 class Renderer {
 public:
@@ -35,11 +37,12 @@ public:
     void CreateFrameResources();
     void DestroyFrameResources();
     void RecreateFrameResources();
-
-    void RecordCommandBuffers();
     void RecordComputeCommandBuffer();
 
+    void RenderWithImGUI(ImDrawData* draw_data);
+
     void Frame();
+    VkRenderPass renderPass;
 
 private:
     Device* device;
@@ -51,17 +54,24 @@ private:
     VkCommandPool graphicsCommandPool;
     VkCommandPool computeCommandPool;
 
-    VkRenderPass renderPass;
+    VkFence Fence;
 
     VkDescriptorSetLayout cameraDescriptorSetLayout;
     VkDescriptorSetLayout modelDescriptorSetLayout;
+    VkDescriptorSetLayout grassDescriptorSetLayout;
     VkDescriptorSetLayout timeDescriptorSetLayout;
+	VkDescriptorSetLayout paramsDescriptorSetLayout;
     
     VkDescriptorPool descriptorPool;
 
     VkDescriptorSet cameraDescriptorSet;
     std::vector<VkDescriptorSet> modelDescriptorSets;
+    std::vector<VkDescriptorSet> grassDescriptorSets;
     VkDescriptorSet timeDescriptorSet;
+	VkDescriptorSet paramsDescriptorSet;
+
+	VkDescriptorSetLayout computeDescriptorSetLayout;
+	VkDescriptorSet computeDescriptorSet;
 
     VkPipelineLayout graphicsPipelineLayout;
     VkPipelineLayout grassPipelineLayout;
@@ -76,7 +86,6 @@ private:
     VkDeviceMemory depthImageMemory;
     VkImageView depthImageView;
     std::vector<VkFramebuffer> framebuffers;
-
-    std::vector<VkCommandBuffer> commandBuffers;
+    VkCommandBuffer graphicsCommandBuffer;
     VkCommandBuffer computeCommandBuffer;
 };
