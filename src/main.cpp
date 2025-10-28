@@ -5,6 +5,7 @@
 #include "Camera.h"
 #include "Scene.h"
 #include "Image.h"
+#include <iostream>
 
 Device* device;
 SwapChain* swapChain;
@@ -143,11 +144,28 @@ int main() {
     glfwSetMouseButtonCallback(GetGLFWWindow(), mouseDownCallback);
     glfwSetCursorPosCallback(GetGLFWWindow(), mouseMoveCallback);
 
+    // Modify loop to record fps for analysis (idea from project 1 boids)
+    double fps = 0;
+    double timebase = 0;
+    int frame = 0;
+    bool countFPS = false;
+
     while (!ShouldQuit()) {
         glfwPollEvents();
         scene->UpdateTime();
         renderer->Frame();
+
+        frame++;
+        double time = glfwGetTime();
+
+        if (time - timebase > 1.0 && countFPS) {
+            fps = frame / (time - timebase);
+            timebase = time;
+            frame = 0;
+            std::cout << fps << std::endl;
+        }
     }
+    // Modification end
 
     vkDeviceWaitIdle(device->GetVkDevice());
 
