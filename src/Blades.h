@@ -4,7 +4,7 @@
 #include <array>
 #include "Model.h"
 
-constexpr static unsigned int NUM_BLADES = 1 << 13;
+constexpr static unsigned int NUM_BLADES = 1 << 18;
 constexpr static float MIN_HEIGHT = 1.3f;
 constexpr static float MAX_HEIGHT = 2.5f;
 constexpr static float MIN_WIDTH = 0.1f;
@@ -69,20 +69,31 @@ struct BladeDrawIndirect {
     uint32_t firstInstance;
 };
 
+struct alignas(16) BladesUniforms
+{
+    glm::vec4 gravity;
+    glm::vec4 wind;
+    unsigned int bladeCount;
+};
+
 class Blades : public Model {
 private:
     VkBuffer bladesBuffer;
     VkBuffer culledBladesBuffer;
     VkBuffer numBladesBuffer;
+    VkBuffer bladesUniformsBuffer;
 
     VkDeviceMemory bladesBufferMemory;
     VkDeviceMemory culledBladesBufferMemory;
     VkDeviceMemory numBladesBufferMemory;
+    VkDeviceMemory bladesUniformsBufferMemory;
 
 public:
     Blades(Device* device, VkCommandPool commandPool, float planeDim);
     VkBuffer GetBladesBuffer() const;
     VkBuffer GetCulledBladesBuffer() const;
     VkBuffer GetNumBladesBuffer() const;
+    VkBuffer GetBladesUniformsBuffer() const;
+    uint32_t GetBladesBufferSizeInBytes() const;    // the same goes for culledBlades buffer to reserve enough space
     ~Blades();
 };
