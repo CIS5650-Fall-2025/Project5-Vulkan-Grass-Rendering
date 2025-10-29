@@ -1,10 +1,12 @@
 #include <vulkan/vulkan.h>
+#include <imgui.h>
 #include "Instance.h"
 #include "Window.h"
 #include "Renderer.h"
 #include "Camera.h"
 #include "Scene.h"
 #include "Image.h"
+#include <iostream>
 
 Device* device;
 SwapChain* swapChain;
@@ -25,7 +27,24 @@ namespace {
     double previousX = 0.0;
     double previousY = 0.0;
 
+    // Store ImGui's original callbacks so we can chain them
+    GLFWmousebuttonfun prevMouseButtonCallback = nullptr;
+    GLFWcursorposfun prevCursorPosCallback = nullptr;
+    GLFWscrollfun prevScrollCallback = nullptr;
+
     void mouseDownCallback(GLFWwindow* window, int button, int action, int mods) {
+        // Call ImGui's callback first
+        if (prevMouseButtonCallback) {
+            prevMouseButtonCallback(window, button, action, mods);
+        }
+
+        // Check if ImGui wants the mouse input
+        ImGuiIO& io = ImGui::GetIO();
+        if (io.WantCaptureMouse) {
+            // ImGui wants the mouse input, don't process camera controls
+            return;
+        }
+
         if (button == GLFW_MOUSE_BUTTON_LEFT) {
             if (action == GLFW_PRESS) {
                 leftMouseDown = true;
@@ -46,6 +65,17 @@ namespace {
     }
 
     void mouseMoveCallback(GLFWwindow* window, double xPosition, double yPosition) {
+        // Call ImGui's callback first
+        if (prevCursorPosCallback) {
+            prevCursorPosCallback(window, xPosition, yPosition);
+        }
+
+        // Don't process camera movement if ImGui wants the mouse
+        ImGuiIO& io = ImGui::GetIO();
+        if (io.WantCaptureMouse) {
+            return;
+        }
+
         if (leftMouseDown) {
             double sensitivity = 0.5;
             float deltaX = static_cast<float>((previousX - xPosition) * sensitivity);
@@ -63,11 +93,29 @@ namespace {
             previousY = yPosition;
         }
     }
+
+    void scrollCallback(GLFWwindow* window, double xOffset, double yOffset) {
+        // Call ImGui's callback first
+        if (prevScrollCallback) {
+            prevScrollCallback(window, xOffset, yOffset);
+        }
+
+        // Don't process scroll if ImGui wants the mouse
+        ImGuiIO& io = ImGui::GetIO();
+        if (io.WantCaptureMouse) {
+            return;
+        }
+
+        float zoomSpeed = 0.5f;
+        float deltaZ = static_cast<float>(yOffset * zoomSpeed);
+        camera->UpdateOrbit(0.0f, 0.0f, deltaZ);
+    }
 }
 
 int main() {
     static constexpr char* applicationName = "Vulkan Grass Rendering";
-    InitializeWindow(640, 480, applicationName);
+    // Window size: 1920 (render) + 500 (ImGui panel) = 2420
+    InitializeWindow(2420, 1080, applicationName);
 
     unsigned int glfwExtensionCount = 0;
     const char** glfwExtensions = glfwGetRequiredInstanceExtensions(&glfwExtensionCount);
@@ -90,7 +138,7 @@ int main() {
 
     swapChain = device->CreateSwapChain(surface, 5);
 
-    camera = new Camera(device, 640.f / 480.f);
+    camera = new Camera(device, 1920.f / 1080.f);
 
     VkCommandPoolCreateInfo transferPoolInfo = {};
     transferPoolInfo.sType = VK_STRUCTURE_TYPE_COMMAND_POOL_CREATE_INFO;
@@ -140,8 +188,11 @@ int main() {
     renderer = new Renderer(device, swapChain, scene, camera);
 
     glfwSetWindowSizeCallback(GetGLFWWindow(), resizeCallback);
-    glfwSetMouseButtonCallback(GetGLFWWindow(), mouseDownCallback);
-    glfwSetCursorPosCallback(GetGLFWWindow(), mouseMoveCallback);
+
+    // Save ImGui's callbacks and install our chained callbacks
+    prevMouseButtonCallback = glfwSetMouseButtonCallback(GetGLFWWindow(), mouseDownCallback);
+    prevCursorPosCallback = glfwSetCursorPosCallback(GetGLFWWindow(), mouseMoveCallback);
+    prevScrollCallback = glfwSetScrollCallback(GetGLFWWindow(), scrollCallback);
 
     while (!ShouldQuit()) {
         glfwPollEvents();
@@ -161,6 +212,9 @@ int main() {
     delete renderer;
     delete swapChain;
     delete device;
+
+    vkDestroySurfaceKHR(instance->GetVkInstance(), surface, nullptr);
+
     delete instance;
     DestroyWindow();
     return 0;
