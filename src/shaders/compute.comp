@@ -7,6 +7,13 @@ layout(local_size_x = WORKGROUP_SIZE, local_size_y = 1, local_size_z = 1) in;
 layout(set = 0, binding = 0) uniform CameraBufferObject {
     mat4 view;
     mat4 proj;
+    uint tessellationLODEnabled;
+    uint renderSettingEnableRecovery;
+    float renderSettingEnableGravity;
+    uint renderSettingEnableWind;
+    float orientationCullingThreshold; // zero means disabled
+    float viewFrustumCullingEnabled;
+    float distanceCullingThreshold; // zero means disabled
 } camera;
 
 layout(set = 1, binding = 0) uniform Time {
@@ -15,42 +22,205 @@ layout(set = 1, binding = 0) uniform Time {
 };
 
 struct Blade {
-    vec4 v0;
-    vec4 v1;
-    vec4 v2;
-    vec4 up;
+    vec4 v0; // pos of grass blade on geom, w = orientation
+    vec4 v1; // bezier curve guide wrt up, w = height
+    vec4 v2; // guide for forces, w = width
+    vec4 up; // up (corresponds to norm of geom that v0 is on, w = stiffness
 };
 
-// TODO: Add bindings to:
-// 1. Store the input blades
-// 2. Write out the culled blades
-// 3. Write the total number of blades remaining
+layout (set = 2, binding = 0) buffer GrassBlades {
+    Blade grassBlades[];
+};
 
-// The project is using vkCmdDrawIndirect to use a buffer as the arguments for a draw call
-// This is sort of an advanced feature so we've showed you what this buffer should look like
-//
-// layout(set = ???, binding = ???) buffer NumBlades {
-// 	  uint vertexCount;   // Write the number of blades remaining here
-// 	  uint instanceCount; // = 1
-// 	  uint firstVertex;   // = 0
-// 	  uint firstInstance; // = 0
-// } numBlades;
+layout (set = 2, binding = 1) buffer ValidGrass {
+    Blade validGrass[];
+};
 
-bool inBounds(float value, float bounds) {
-    return (value >= -bounds) && (value <= bounds);
+layout(set = 2, binding = 2) buffer NumBlades {
+ 	  uint vertexCount;   // Write the number of blades remaining here
+ 	  uint instanceCount; // = 1
+ 	  uint firstVertex;   // = 0
+ 	  uint firstInstance; // = 0
+} numBlades;
+
+//https://www.shadertoy.com/view/4dS3Wd
+float hash(float n) { return fract(sin(n) * 1e4); }
+float hash(vec2 p) { return fract(1e4 * sin(17.0 * p.x + p.y * 0.1) * (0.1 + abs(sin(p.y * 13.0 + p.x)))); }
+
+float noise(float x) {
+	float i = floor(x);
+	float f = fract(x);
+	float u = f * f * (3.0 - 2.0 * f);
+	return mix(hash(i), hash(i + 1.0), u);
 }
+
+float noise(vec2 x) {
+	vec2 i = floor(x);
+	vec2 f = fract(x);
+
+	float a = hash(i);
+	float b = hash(i + vec2(1.0, 0.0));
+	float c = hash(i + vec2(0.0, 1.0));
+	float d = hash(i + vec2(1.0, 1.0));
+
+	vec2 u = f * f * (3.0 - 2.0 * f);
+	return mix(a, b, u.x) + (c - a) * u.y * (1.0 - u.x) + (d - b) * u.x * u.y;
+}
+
+// vary with time 
+// use sinusoidal func
+vec3 simulateWind(vec3 v0, float t) {
+    float windSpeed = 5.5f;
+    float frequency = 2.7f;
+
+    float temp1 = noise(v0.xz + vec2(2.0f, windSpeed * t));
+    float temp2 = noise(v0.xz + vec2(windSpeed * t, 0.0f));
+    return vec3(temp1 - 0.5f, 0.0f, temp2 - 0.5f) * 20.0f;
+
+    // diff based on blade pos
+    float phase = dot(v0.xz, vec2(0.2f, 0.3f));
+    
+    float strength = 3.0f + 2.0f * cos(t + phase);
+    float sway = sin(t * windSpeed + phase * frequency);
+
+    return vec3(strength * sway, 0.0f, 0.0f) * 10.0f;
+}
+
+bool checkViewFrustrum(vec3 p, float t)
+ {
+    vec4 ndcP = camera.proj * camera.view * vec4(p, 1.0f); 
+    float homogenous = ndcP.w + t;
+
+    // check if each component between -h and homogenous
+    return (ndcP.x >= -1 * homogenous && ndcP.x <= homogenous) &&
+           (ndcP.y >= -1 * homogenous && ndcP.y <= homogenous) &&
+           (ndcP.z >= -1 * homogenous && ndcP.z <= homogenous);
+ }
 
 void main() {
 	// Reset the number of blades to 0
-	if (gl_GlobalInvocationID.x == 0) {
-		// numBlades.vertexCount = 0;
+    uint index = gl_GlobalInvocationID.x; 
+	if (index == 0) {
+		numBlades.vertexCount = 0;
 	}
 	barrier(); // Wait till all threads reach this point
 
+    Blade blade = grassBlades[index];
+
     // TODO: Apply forces on every blade and update the vertices in the buffer
+
+    vec3 v0 = blade.v0.xyz;
+    vec3 v1 = blade.v1.xyz;
+    vec3 v2 = blade.v2.xyz;
+    vec3 up = blade.up.xyz;
+
+    float orientation = blade.v0.w;
+    float height = blade.v1.w;
+    float width = blade.v2.w;
+    float stiffness = blade.up.w;
+
+    vec3 right = vec3(cos(orientation), 0.0f, -sin(orientation));
+    vec3 front = normalize(cross(right, up));
+
+    // Recovery 
+    vec3 recoveryCoeff = vec3(0.0f);
+    if (camera.renderSettingEnableRecovery > 0) {       
+        // orig pose of v2 is straight up from v0 
+        vec3 Iv2 = v0 + (height * up); 
+        recoveryCoeff = (Iv2 - v2) * stiffness;
+    }
+
+    // Gravity
+    vec3 totalGravity = vec3(0.0f);
+    if(camera.renderSettingEnableGravity > 0.0f)
+    {
+        float mass = 1.0f;
+        // d.xyz = gravity dir 
+        // d.w = acceleration 
+        // user defined param so setting to 0.5
+        //float t = 0.5f;
+
+        vec3 gE = mass * vec3(0.0f, -camera.renderSettingEnableGravity, 0.0f);;
+        vec3 gF = 0.25f * length(gE) * front;
+        totalGravity = gE + gF;
+    }
+
+    // Wind
+    vec3 totalWind = vec3(0.0f);
+    if(camera.renderSettingEnableWind > 0) {
+        vec3 windInfluence = simulateWind(v0, totalTime);
+        float dirAlignment = 1 - abs(dot(normalize(windInfluence), normalize(v2 - v0)));
+        float heightRatio = dot((v2 - v0), up) / height;
+        float alignment = heightRatio * dirAlignment;
+
+        totalWind = windInfluence*alignment;
+    }
+
+    // Total force
+    // account for v2 being underground 
+    vec3 delta = (recoveryCoeff + totalGravity + totalWind) * deltaTime;
+    v2 += delta;
+
+    float lProj = length(v2 - v0 - up * dot(v2 - v0, up));
+    vec3 v1Pos = v0 + height * up * max(1 - (lProj/height), 0.05f*max(lProj/height, 1.0f));
+
+    // dist btwn first & last ctrl pt
+    float l0 = length(v2 - v0);
+    // sum of all dist btwn ctrl pt & subsequent
+    float l1 = length(v1 - v0) + length(v2 - v1);
+    // bezier curve of degree 2 
+    float n = 2.0f;
+
+    float bezierLen = (n*l0 + (n-1)*l1)/(n+1);
+
+    float ratio = height / bezierLen;
+
+    vec3 v1Corr = v0 + ratio*(v1 - v0);
+    vec3 v2Corr = v1Corr + ratio*(v2 - v1);
+
+    // setting values 
+    grassBlades[index].v1.xyz = v1Corr;
+    grassBlades[index].v2.xyz = v2Corr;
 
 	// TODO: Cull blades that are too far away or not in the camera frustum and write them
 	// to the culled blades buffer
+    vec3 camPos = inverse(camera.view)[3].xyz;
+
+    // orientation 
+    vec3 towardsBlade = v0 - camPos;
+    vec3 viewDirection = towardsBlade - up * dot(towardsBlade, up);
+    if(camera.orientationCullingThreshold > 0.0f) {   
+        if (abs(dot(normalize(viewDirection), right)) < camera.orientationCullingThreshold) {
+            return;
+        }
+    }
+
+    // view-frustrum
+    if (camera.viewFrustumCullingEnabled > 0.0f) {
+        vec3 m = 0.25*v0 + 0.5*v1 + 0.25*v2;
+         //considering v0, m, and v2 for this test
+        if (!checkViewFrustrum(v0, camera.viewFrustumCullingEnabled) || !checkViewFrustrum(m, camera.viewFrustumCullingEnabled) || !checkViewFrustrum(v2, camera.viewFrustumCullingEnabled)) {
+            return;
+        }
+    }
+
+    // distance
+    if(camera.distanceCullingThreshold > 0.0f)
+    {
+        float dProj = length(viewDirection);//length(v0 - camPos - up * dot(v0 - camPos, up));
+        float dMax = camera.distanceCullingThreshold;
+        int nLevel = 5; 
+
+        if (dProj > dMax || (mod(index, nLevel) > floor(nLevel * (1 - dProj/dMax)))) {
+            return;
+        }
+    }
+
 	// Note: to do this, you will need to use an atomic operation to read and update numBlades.vertexCount
 	// You want to write the visible blades to the buffer without write conflicts between threads
+
+    // adds contents of data to mem (2nd param to first)
+    // returns original content of mem before addition (so vertCount - 1)
+    uint culledIndex = atomicAdd(numBlades.vertexCount, 1);
+    validGrass[culledIndex] = blade;
 }
