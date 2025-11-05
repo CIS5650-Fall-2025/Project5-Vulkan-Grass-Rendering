@@ -23,10 +23,10 @@ public:
     void CreateDescriptorPool();
 
     void CreateCameraDescriptorSet();
-    void CreateModelDescriptorSets();
-    void CreateGrassDescriptorSets();
+    void CreateModelDescriptorSets();   // for scene models only
+    void CreateGrassDescriptorSets();   // for blades (uses same layout as models)
     void CreateTimeDescriptorSet();
-    void CreateComputeDescriptorSets();
+    void CreateComputeDescriptorSets(); // SSBOs for compute
 
     void CreateGraphicsPipeline();
     void CreateGrassPipeline();
@@ -48,35 +48,40 @@ private:
     Scene* scene;
     Camera* camera;
 
-    VkCommandPool graphicsCommandPool;
-    VkCommandPool computeCommandPool;
+    VkCommandPool graphicsCommandPool = VK_NULL_HANDLE;
+    VkCommandPool computeCommandPool = VK_NULL_HANDLE;
 
-    VkRenderPass renderPass;
+    VkRenderPass renderPass = VK_NULL_HANDLE;
 
-    VkDescriptorSetLayout cameraDescriptorSetLayout;
-    VkDescriptorSetLayout modelDescriptorSetLayout;
-    VkDescriptorSetLayout timeDescriptorSetLayout;
-    
-    VkDescriptorPool descriptorPool;
+    VkDescriptorSetLayout cameraDescriptorSetLayout = VK_NULL_HANDLE;
+    VkDescriptorSetLayout modelDescriptorSetLayout = VK_NULL_HANDLE;
+    VkDescriptorSetLayout timeDescriptorSetLayout = VK_NULL_HANDLE;
+    VkDescriptorSetLayout computeDescriptorSetLayout = VK_NULL_HANDLE;
 
-    VkDescriptorSet cameraDescriptorSet;
-    std::vector<VkDescriptorSet> modelDescriptorSets;
-    VkDescriptorSet timeDescriptorSet;
+    VkDescriptorPool descriptorPool = VK_NULL_HANDLE;
 
-    VkPipelineLayout graphicsPipelineLayout;
-    VkPipelineLayout grassPipelineLayout;
-    VkPipelineLayout computePipelineLayout;
+    VkDescriptorSet cameraDescriptorSet = VK_NULL_HANDLE;
+    std::vector<VkDescriptorSet> modelDescriptorSets; // [models only]
+    std::vector<VkDescriptorSet> grassDescriptorSets; // [blades only]
+    VkDescriptorSet timeDescriptorSet = VK_NULL_HANDLE;
 
-    VkPipeline graphicsPipeline;
-    VkPipeline grassPipeline;
-    VkPipeline computePipeline;
+    // Separate set for compute SSBOs
+    std::vector<VkDescriptorSet> computeDescriptorSets;
+
+    VkPipelineLayout graphicsPipelineLayout = VK_NULL_HANDLE;
+    VkPipelineLayout grassPipelineLayout = VK_NULL_HANDLE;
+    VkPipelineLayout computePipelineLayout = VK_NULL_HANDLE;
+
+    VkPipeline graphicsPipeline = VK_NULL_HANDLE;
+    VkPipeline grassPipeline = VK_NULL_HANDLE;
+    VkPipeline computePipeline = VK_NULL_HANDLE;
 
     std::vector<VkImageView> imageViews;
-    VkImage depthImage;
-    VkDeviceMemory depthImageMemory;
-    VkImageView depthImageView;
+    VkImage depthImage = VK_NULL_HANDLE;
+    VkDeviceMemory depthImageMemory = VK_NULL_HANDLE;
+    VkImageView depthImageView = VK_NULL_HANDLE;
     std::vector<VkFramebuffer> framebuffers;
 
     std::vector<VkCommandBuffer> commandBuffers;
-    VkCommandBuffer computeCommandBuffer;
+    VkCommandBuffer computeCommandBuffer = VK_NULL_HANDLE;
 };

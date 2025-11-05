@@ -1,28 +1,18 @@
 #version 450
-#extension GL_ARB_separate_shader_objects : enable
 
-layout(set = 0, binding = 0) uniform CameraBufferObject {
-    mat4 view;
-	mat4 proj;
-} camera;
+layout(location = 0) in vec3 fsNormal;
+layout(location = 1) in vec3 fsWorldPos;
 
-layout(set = 1, binding = 0) uniform ModelBufferObject {
-    mat4 model;
-};
+layout(location = 0) out vec4 outColor;
 
-layout(location = 0) in vec3 inPosition;
-layout(location = 1) in vec3 inColor;
-layout(location = 2) in vec2 inTexCoord;
+void main()
+{
+    vec3 N = normalize(fsNormal);
+    vec3 L = normalize(vec3(0.3, 1.0, 0.2));
+    float ndotl = max(dot(N, L), 0.0);
 
-layout(location = 0) out vec3 fragColor;
-layout(location = 1) out vec2 fragTexCoord;
+    vec3 grassBase = vec3(0.12, 0.42, 0.12);
+    vec3 color = grassBase * (0.35 + 0.65 * ndotl);
 
-out gl_PerVertex {
-    vec4 gl_Position;
-};
-
-void main() {
-    gl_Position = camera.proj * camera.view * model * vec4(inPosition, 1.0);
-    fragColor = inColor;
-    fragTexCoord = inTexCoord;
+    outColor = vec4(color, 1.0);
 }
